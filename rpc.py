@@ -22,9 +22,9 @@ logger.setLevel(logging.ERROR)
 
 client_id = "791259766554755102"
 RPC = None
-UPDATE_INTERVAL = 1  # Interval untuk update status (dalam detik)
-RECONNECT_DELAY = 5  # Delay sebelum coba reconnect (dalam detik)
-MAX_RETRIES = 5  # Maksimal retry koneksi
+UPDATE_INTERVAL = 1  # Status update interval in seconds.
+RECONNECT_DELAY = 5  # Delay before reconnect attempts, in seconds.
+MAX_RETRIES = 5  # Maximum number of connection retries.
 
 presences = [
     {
@@ -72,8 +72,8 @@ presences = [
 
 def connect_rpc():
     """
-    Koneksi ke Discord RPC dengan retry logic.
-    Return: True jika berhasil, False jika gagal.
+    Connect to Discord RPC with retry logic.
+    Return True on success, or False on failure.
     """
     global RPC
     
@@ -87,51 +87,51 @@ def connect_rpc():
             
             RPC = Presence(client_id=client_id)
             RPC.connect()
-            logger.info("✓ Berhasil terhubung ke Discord RPC")
+            logger.info("✓ Connected to Discord RPC")
             return True
             
         except Exception as e:
-            logger.warning(f"Koneksi RPC gagal (attempt {attempt + 1}/{MAX_RETRIES}): {e}")
+            logger.warning(f"Discord RPC connection failed (attempt {attempt + 1}/{MAX_RETRIES}): {e}")
             RPC = None
             
             if attempt < MAX_RETRIES - 1:
-                logger.info(f"Retry dalam {RECONNECT_DELAY} detik...")
+                logger.info(f"Retrying in {RECONNECT_DELAY} seconds...")
                 time.sleep(RECONNECT_DELAY)
             else:
-                logger.error("Gagal koneksi setelah semua retry")
+                logger.error("Connection failed after all retries")
     
     return False
 
 
 def update_presence():
-    """Update Discord presence dengan rotasi konfigurasi dan reconnection logic."""
+    """Update Discord presence with configuration rotation and reconnection logic."""
     global RPC
     
-    # Koneksi awal
+    # Establish the initial connection.
     if not connect_rpc():
-        logger.error("Tidak bisa mulai tanpa koneksi awal. Exit...")
+        logger.error("Cannot start without an initial connection. Exiting...")
         sys.exit(1)
     
     while True:
         try:
-            # Cek koneksi sebelum mulai cycle baru
+            # Check the connection before starting a new cycle.
             if not RPC:
-                logger.warning("RPC terputus, mencoba reconnect...")
+                logger.warning("RPC disconnected; attempting to reconnect...")
                 if not connect_rpc():
-                    logger.error("Reconnect gagal, tunggu sebelum retry...")
+                    logger.error("Reconnection failed; waiting before retrying...")
                     time.sleep(RECONNECT_DELAY)
                     continue
             
-            # Acak urutan konfigurasi untuk satu siklus
+            # Shuffle the configurations for each cycle.
             shuffled = presences[:]
             random.shuffle(shuffled)
 
             for config in shuffled:
-                # Cek koneksi sebelum setiap config
+                # Check the connection before each configuration.
                 if not RPC:
-                    logger.warning("RPC terputus di tengah cycle, reconnect...")
+                    logger.warning("RPC disconnected mid-cycle; reconnecting...")
                     if not connect_rpc():
-                        logger.error("Reconnect gagal, skip config ini")
+                        logger.error("Reconnection failed; skipping this configuration.")
                         continue
                 
                 config["start"] = time.time()
@@ -140,7 +140,7 @@ def update_presence():
                 
                 logger.info(f"Now playing: {config['details']} - {config['state']} ({interval}s)")
 
-                # Countdown loop - update status setiap UPDATE_INTERVAL detik
+                # Update the presence every UPDATE_INTERVAL seconds.
                 while True:
                     elapsed = time.time() - start_loop
                     remaining = max(0, interval - int(elapsed))
@@ -159,16 +159,16 @@ def update_presence():
                         )
                     except Exception as e:
                         logger.error(f"Error updating presence: {e}")
-                        RPC = None  # Set ke None agar reconnect di iterasi berikutnya
-                        break  # Keluar dari countdown loop
+                        RPC = None  # Reconnect during the next iteration.
+                        break  # Exit the countdown loop.
 
                     if remaining <= 0:
-                        break  # selesai countdown, lanjut ke konfigurasi berikutnya
+                        break  # The countdown ended; continue to the next configuration.
 
                     time.sleep(UPDATE_INTERVAL)
 
         except KeyboardInterrupt:
-            logger.info("Program dihentikan oleh user")
+            logger.info("Program stopped by user")
             if RPC:
                 try:
                     RPC.close()
@@ -177,7 +177,7 @@ def update_presence():
             sys.exit(0)
             
         except Exception as e:
-            logger.error(f"Error di main loop: {e}")
+            logger.error(f"Error in main loop: {e}")
             RPC = None
             time.sleep(RECONNECT_DELAY)
 
@@ -186,7 +186,7 @@ if __name__ == "__main__":
     try:
         update_presence()
     except KeyboardInterrupt:
-        logger.info("Program dihentikan")
+        logger.info("Program stopped")
         sys.exit(0)
     except Exception as e:
         logger.critical(f"Fatal error: {e}")
