@@ -48,19 +48,19 @@ def supervise_worker(name, target):
 
 
 def main():
-    # 1. Jalankan Discord client lebih dulu
+    # 1. Start the Discord client first.
     discord_thread = threading.Thread(
         target=supervise_worker, args=("discord-client", run_discord), daemon=True
     )
     discord_thread.start()
 
-    # 2. Tunggu sampai IPC socket Discord benar-benar muncul
-    logging.info("Menunggu Discord IPC socket siap...")
+    # 2. Wait until the Discord IPC endpoint is available.
+    logging.info("Waiting for Discord IPC...")
     if not wait_for_discord_ipc(timeout=60, interval=1):
-        logging.error("Discord IPC socket tidak muncul. Bot dan RPC tidak dijalankan.")
+        logging.error("Discord IPC did not appear. The bot and RPC will not start.")
         return
 
-    # 3. Baru jalankan bot & RPC setelah Discord siap
+    # 3. Start the bot and RPC after Discord is ready.
     threads = [
         threading.Thread(target=supervise_worker, args=("discord-bot", run_bot), daemon=True),
         threading.Thread(target=supervise_worker, args=("discord-rpc", update_presence), daemon=True),
